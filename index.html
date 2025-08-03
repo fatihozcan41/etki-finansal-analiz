@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Etki Finansal Analiz Platformu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js (Grafikler için) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Papa Parse (CSV okumak için) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- SheetJS (XLSX okumak için) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Google Fonts (Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .card { background-color: white; border-radius: 0.75rem; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.07), 0 1px 2px -1px rgb(0 0 0 / 0.07); border: 1px solid #e5e7eb; transition: all 0.2s ease-in-out; }
+        .card:hover { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); transform: translateY(-2px); }
+        .main-header { background: linear-gradient(to right, #4f46e5, #7c3aed); color: white; border-radius: 0.75rem; padding: 2rem; margin-bottom: 2rem; }
+        input[type="file"] { display: none; }
+        .custom-file-upload { cursor: pointer; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 50; transition: opacity 0.3s ease; }
+        .modal-content { background-color: white; padding: 2rem; border-radius: 0.75rem; width: 90%; max-width: 600px; transform: scale(0.95); transition: transform 0.3s ease; }
+        .sticky-header th { position: sticky; top: 0; background-color: #f9fafb; z-index: 10; }
+        .sticky-col { position: sticky; left: 0; background-color: white; z-index: 1; }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- BAŞLIK BÖLÜMÜ -->
+        <header class="main-header">
+            <h1 class="text-3xl md:text-4xl font-bold">Etki Finansal Platformu</h1>
+            <p class="opacity-80 mt-1">İşletme verileriniz kontrolünüz altında.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- SOL KONTROL PANELİ -->
+            <aside class="lg:col-span-1 space-y-6">
+                <!-- FİLTRELER KARTI -->
+                <div class="card p-5">
+                    <h3 class="text-lg font-semibold text-gray-800 border-b pb-3 mb-4">Filtreler</h3>
+                    <div class="space-y-4">
+                        <div><label for="sirket" class="block text-sm font-medium text-gray-700 mb-1">Şirket</label><select id="sirket" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500"><option value="Tümü">Tümü (Konsolide)</option><option value="Etki OSGB">Etki OSGB</option><option value="Etki Belgelendirme">Etki Belgelendirme</option></select></div>
+                        <div><label for="yil" class="block text-sm font-medium text-gray-700 mb-1">Yıl</label><select id="yil" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500"><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option></select></div>
+                        <div><label for="ay" class="block text-sm font-medium text-gray-700 mb-1">Ay</label><select id="ay" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500"><option value="Tümü">Tüm Yıl</option><option value="1">Ocak</option><option value="2">Şubat</option><option value="3">Mart</option><option value="4">Nisan</option><option value="5">Mayıs</option><option value="6">Haziran</option><option value="7">Temmuz</option><option value="8">Ağustos</option><option value="9">Eylül</option><option value="10">Ekim</option><option value="11">Kasım</option><option value="12">Aralık</option></select></div>
+                    </div>
+                </div>
+                <!-- VERİ YÖNETİMİ KARTI -->
+                 <div class="card p-5 text-center">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Veri Yönetimi</h3>
+                    <div class="space-y-3">
+                        <button id="showUploadModalButton" class="w-full bg-indigo-600 text-white font-bold py-2.5 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition block">Veri Dosyası Yükle</button>
+                        <input type="file" id="dataFile" accept=".csv, .xlsx, .xls" multiple>
+                         <button id="clearDataButton" class="w-full bg-red-600 text-white font-bold py-2.5 px-4 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition block">Tüm Verileri Temizle</button>
+                    </div>
+                    <p id="fileName" class="text-xs text-gray-500 mt-3"></p>
+                </div>
+            </aside>
+
+            <!-- SAĞ ANA İÇERİK -->
+            <main class="lg:col-span-2 space-y-6">
+                <div id="welcomeMessage" class="h-full flex flex-col items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed border-gray-300 p-12 text-center">
+                    <svg class="w-16 h-16 text-indigo-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <h2 class="mt-4 text-xl font-semibold text-gray-700">Analiz Paneline Hoş Geldiniz</h2>
+                    <p class="text-gray-500 mt-1">Lütfen soldaki panelden veri dosyanızı yükleyin.</p>
+                </div>
+                <div id="dashboard" class="hidden space-y-6">
+                    <!-- YENİ ÖZET TABLOSU -->
+                    <div class="card p-5">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold text-gray-800">Yıllık Finansal Özet</h3>
+                            <button id="exportSummaryButton" class="bg-green-600 text-white text-xs font-bold py-2 px-3 rounded-md hover:bg-green-700 transition flex items-center space-x-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                <span>Excel'e Aktar</span>
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-sm text-left">
+                                <thead class="bg-gray-50 sticky-header">
+                                    <tr>
+                                        <th class="p-2 sticky-col font-semibold">Durum</th>
+                                        <th class="p-2 text-center font-semibold">Ocak</th><th class="p-2 text-center font-semibold">Şubat</th>
+                                        <th class="p-2 text-center font-semibold">Mart</th><th class="p-2 text-center font-semibold">Nisan</th>
+                                        <th class="p-2 text-center font-semibold">Mayıs</th><th class="p-2 text-center font-semibold">Haziran</th>
+                                        <th class="p-2 text-center font-semibold">Temmuz</th><th class="p-2 text-center font-semibold">Ağustos</th>
+                                        <th class="p-2 text-center font-semibold">Eylül</th><th class="p-2 text-center font-semibold">Ekim</th>
+                                        <th class="p-2 text-center font-semibold">Kasım</th><th class="p-2 text-center font-semibold">Aralık</th>
+                                        <th class="p-2 text-center font-semibold bg-gray-100">Yıllık Toplam</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="summaryTableBody" class="divide-y divide-gray-200">
+                                    <!-- Veriler buraya dinamik olarak eklenecek -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card p-5"><h3 class="text-lg font-semibold text-gray-800 mb-4">Aylık Gelir & Gider Trendi</h3><div class="relative h-72"><canvas id="anaGrafik"></canvas></div></div>
+                    <div class="card p-5"><h3 class="text-lg font-semibold text-gray-800 mb-4">Son İşlemler</h3><div class="overflow-x-auto max-h-96"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50 sticky top-0"><tr><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dönem</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Müşteri</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Açıklama</th><th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Aylık Tutar</th></tr></thead><tbody id="islemTablosu" class="bg-white divide-y divide-gray-200"></tbody></table><div id="noDataMessage" class="text-center py-10 text-gray-500 hidden">Seçili kriterlere uygun veri bulunamadı.</div></div></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Yükleme Modalı -->
+    <div id="uploadModal" class="modal-overlay hidden"><div class="modal-content"><h3 class="text-lg font-semibold text-gray-900 mb-4">Veri Yükleme</h3><p class="text-sm text-gray-600 mb-4">Yüklenecek verinin ait olduğu dönemi ve şirketi seçin.</p><div class="space-y-4"><div><label for="modalSirketSelect" class="block text-sm font-medium text-gray-700">Şirket</label><select id="modalSirketSelect" class="mt-1 w-full p-2 border border-gray-300 rounded-md shadow-sm"><option value="Etki Belgelendirme">Etki Belgelendirme</option><option value="Etki OSGB">Etki OSGB</option></select></div><div><label for="modalTypeSelect" class="block text-sm font-medium text-gray-700">İşlem Tipi</label><select id="modalTypeSelect" class="mt-1 w-full p-2 border border-gray-300 rounded-md shadow-sm"><option value="Gelir">Gelir</option><option value="Gider">Gider</option></select></div><div><label for="modalYilSelect" class="block text-sm font-medium text-gray-700">Yıl</label><select id="modalYilSelect" class="mt-1 w-full p-2 border border-gray-300 rounded-md shadow-sm"><option>2025</option><option>2024</option><option>2023</option></select></div><div><label for="modalAySelect" class="block text-sm font-medium text-gray-700">Ay</label><select id="modalAySelect" class="mt-1 w-full p-2 border border-gray-300 rounded-md shadow-sm"><option value="1">Ocak</option><option value="2">Şubat</option><option value="3">Mart</option><option value="4">Nisan</option><option value="5">Mayıs</option><option value="6">Haziran</option><option value="7">Temmuz</option><option value="8">Ağustos</option><option value="9">Eylül</option><option value="10">Ekim</option><option value="11">Kasım</option><option value="12">Aralık</option></select></div></div><div class="mt-6 flex justify-end space-x-3"><button id="cancelUpload" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">İptal</button><button id="triggerFileUpload" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Dosya Seç</button></div></div></div>
+    <!-- Üzerine Yazma Onay Modalı -->
+    <div id="overwriteModal" class="modal-overlay hidden"><div class="modal-content"><h3 class="text-lg font-semibold text-yellow-600 mb-2">Uyarı: Veri Çakışması</h3><p id="overwriteMessage" class="text-sm text-gray-600 mb-6"></p><div class="flex justify-end space-x-3"><button id="cancelOverwrite" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">İptal</button><button id="confirmOverwrite" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">Evet, Değiştir</button></div></div></div>
+    <!-- Oran Giriş Modalı -->
+    <div id="ratioModal" class="modal-overlay hidden"><div class="modal-content"><h3 class="text-lg font-semibold text-red-600 mb-2">Eksik Oran Tanımlaması</h3><p class="text-sm text-gray-600 mb-4">Lütfen aşağıdaki ortak giderler için dağıtım oranlarını tanımlayın.</p><div id="ratioInputsContainer" class="space-y-6 max-h-80 overflow-y-auto pr-2"></div><div class="mt-6 flex justify-end space-x-3"><button id="cancelRatio" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">İptal</button><button id="saveRatios" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Kaydet ve Devam Et</button></div></div></div>
+
+    <script>
+        // --- UYGULAMA VERİLERİ ---
+        let allData = [];
+        let pendingFiles = null;
+        let expenseRatios = {}; // Ortak gider oranlarını saklamak için
+        let unprocessedRows = []; // Oranı girilmemiş satırları bekletmek için
+
+        // --- ELEMENT REFERANSLARI ---
+        const sirketSelect = document.getElementById('sirket');
+        const yilSelect = document.getElementById('yil');
+        const aySelect = document.getElementById('ay');
+        const dataFileInput = document.getElementById('dataFile');
+        const fileNameDisplay = document.getElementById('fileName');
+        const clearDataButton = document.getElementById('clearDataButton');
+        const dashboard = document.getElementById('dashboard');
+        const welcomeMessage = document.getElementById('welcomeMessage');
+        const summaryTableBody = document.getElementById('summaryTableBody');
+        const exportSummaryButton = document.getElementById('exportSummaryButton');
+        const islemTablosu = document.getElementById('islemTablosu');
+        const noDataMessage = document.getElementById('noDataMessage');
+        const anaGrafikCanvas = document.getElementById('anaGrafik');
+        let anaGrafikChart;
+        
+        // Modal elementleri
+        const uploadModal = document.getElementById('uploadModal');
+        const showUploadModalButton = document.getElementById('showUploadModalButton');
+        const cancelUploadButton = document.getElementById('cancelUpload');
+        const triggerFileUploadButton = document.getElementById('triggerFileUpload');
+        const modalSirketSelect = document.getElementById('modalSirketSelect');
+        const modalTypeSelect = document.getElementById('modalTypeSelect');
+        const modalYilSelect = document.getElementById('modalYilSelect');
+        const modalAySelect = document.getElementById('modalAySelect');
+        
+        const overwriteModal = document.getElementById('overwriteModal');
+        const overwriteMessage = document.getElementById('overwriteMessage');
+        const cancelOverwrite = document.getElementById('cancelOverwrite');
+        const confirmOverwrite = document.getElementById('confirmOverwrite');
+
+        const ratioModal = document.getElementById('ratioModal');
+        const ratioInputsContainer = document.getElementById('ratioInputsContainer');
+        const cancelRatio = document.getElementById('cancelRatio');
+        const saveRatios = document.getElementById('saveRatios');
+
+        // --- OLAY DİNLEYİCİLER ---
+        showUploadModalButton.addEventListener('click', () => {
+            const now = new Date();
+            modalYilSelect.value = now.getFullYear();
+            modalAySelect.value = now.getMonth() + 1;
+            uploadModal.style.opacity = 0;
+            uploadModal.classList.remove('hidden');
+            setTimeout(() => { uploadModal.style.opacity = 1; uploadModal.querySelector('.modal-content').style.transform = 'scale(1)'; }, 10);
+        });
+        cancelUploadButton.addEventListener('click', () => hideModal(uploadModal));
+        triggerFileUploadButton.addEventListener('click', () => dataFileInput.click());
+        dataFileInput.addEventListener('change', handleFileSelect);
+        clearDataButton.addEventListener('click', clearAllData);
+        sirketSelect.addEventListener('change', renderData);
+        yilSelect.addEventListener('change', renderData);
+        aySelect.addEventListener('change', renderData);
+        cancelOverwrite.addEventListener('click', () => hideModal(overwriteModal));
+        confirmOverwrite.addEventListener('click', executeOverwrite);
+        cancelRatio.addEventListener('click', () => hideModal(ratioModal));
+        saveRatios.addEventListener('click', handleSaveRatios);
+        exportSummaryButton.addEventListener('click', exportSummaryToExcel);
+
+        // --- FONKSİYONLAR ---
+        function hideModal(modalElement) {
+            modalElement.style.opacity = 0;
+            modalElement.querySelector('.modal-content').style.transform = 'scale(0.95)';
+            setTimeout(() => { modalElement.classList.add('hidden'); }, 300);
+        }
+
+        function handleFileSelect(event) {
+            hideModal(uploadModal);
+            const files = event.target.files;
+            if (!files.length) return;
+            pendingFiles = files;
+
+            const periodInfo = {
+                company: modalSirketSelect.value,
+                type: modalTypeSelect.value,
+                year: modalYilSelect.value,
+                month: modalAySelect.value
+            };
+
+            const dataExists = allData.some(d => d.uploadYil == periodInfo.year && d.uploadAy == periodInfo.month && d.uploadCompany == periodInfo.company && d.uploadTip == periodInfo.type);
+
+            if (dataExists) {
+                overwriteMessage.textContent = `${periodInfo.company} için ${periodInfo.year} yılı ${modalAySelect.options[modalAySelect.selectedIndex].text} ayı ${periodInfo.type} verileri zaten yüklenmiş. Eskileri silip yenileriyle değiştirmek istediğinize emin misiniz?`;
+                overwriteModal.style.opacity = 0;
+                overwriteModal.classList.remove('hidden');
+                setTimeout(() => { overwriteModal.style.opacity = 1; overwriteModal.querySelector('.modal-content').style.transform = 'scale(1)'; }, 10);
+            } else {
+                parseAndProcessFiles(files, periodInfo);
+            }
+        }
+        
+        function executeOverwrite() {
+            hideModal(overwriteModal);
+            const periodInfo = {
+                company: modalSirketSelect.value,
+                type: modalTypeSelect.value,
+                year: modalYilSelect.value,
+                month: modalAySelect.value
+            };
+            allData = allData.filter(d => !(d.uploadYil == periodInfo.year && d.uploadAy == periodInfo.month && d.uploadCompany == periodInfo.company && d.uploadTip == periodInfo.type));
+            parseAndProcessFiles(pendingFiles, periodInfo);
+        }
+
+        function parseAndProcessFiles(files, periodInfo) {
+             fileNameDisplay.textContent = `${files.length} dosya seçildi. İşleniyor...`;
+            
+            let filePromises = Array.from(files).map(file => {
+                return new Promise((resolve) => {
+                    const fileExtension = file.name.split('.').pop().toLowerCase();
+                    if (fileExtension === 'csv') {
+                        Papa.parse(file, { header: true, skipEmptyLines: true, complete: (results) => resolve(results.data) });
+                    } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            const data = new Uint8Array(e.target.result);
+                            const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                            const firstSheetName = workbook.SheetNames[0];
+                            const worksheet = workbook.Sheets[firstSheetName];
+                            const json = XLSX.utils.sheet_to_json(worksheet);
+                            resolve(json);
+                        };
+                        reader.readAsArrayBuffer(file);
+                    } else {
+                        resolve([]);
+                    }
+                });
+            });
+
+            Promise.all(filePromises).then(allFilesData => {
+                const combinedData = allFilesData.flat();
+                processData(combinedData, periodInfo);
+            });
+
+            dataFileInput.value = '';
+        }
+
+        function parseDate(dateInput) {
+            if (!dateInput) return null;
+            if (dateInput instanceof Date && !isNaN(dateInput)) {
+                return new Date(Date.UTC(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate()));
+            }
+            if (typeof dateInput === 'number' && dateInput > 1) {
+                const utcMilliseconds = (dateInput - 25569) * 86400 * 1000;
+                const date = new Date(utcMilliseconds);
+                if (!isNaN(date)) return date;
+            }
+            if (typeof dateInput === 'string') {
+                let date;
+                if (/^\d{1,2}\.\d{1,2}\.\d{4}/.test(dateInput)) {
+                    const parts = dateInput.split(' ')[0].split('.');
+                    if (parts.length === 3) {
+                        date = new Date(Date.UTC(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10)));
+                        if (!isNaN(date)) return date;
+                    }
+                }
+                date = new Date(dateInput.includes('T') ? dateInput : dateInput + 'T00:00:00Z');
+                if (!isNaN(date)) return date;
+            }
+            return null;
+        }
+
+        function processData(parsedData, periodInfo) {
+            unprocessedRows = [];
+            const newEntries = [];
+            const missingRatios = new Map();
+
+            parsedData.forEach(row => {
+                const sorumlulukMerkezi = (row['SORUMLULUK MERKEZİ İSMİ'] || '').trim();
+                const isOsgbOrtak = sorumlulukMerkezi === "OSGB + BELGE ORTAK GİDER";
+                const isBelgeOrtak = sorumlulukMerkezi === "BELGE ORTAK GİDER";
+                const hesapIsmi = row['HESAP İSMİ'];
+
+                if ((isOsgbOrtak || isBelgeOrtak) && !expenseRatios[hesapIsmi]) {
+                    if (!missingRatios.has(hesapIsmi)) {
+                        missingRatios.set(hesapIsmi, { type: sorumlulukMerkezi });
+                    }
+                    unprocessedRows.push({ row, periodInfo });
+                } else {
+                    const processed = createEntriesFromRow(row, periodInfo);
+                    newEntries.push(...processed);
+                }
+            });
+
+            if (missingRatios.size > 0) {
+                showRatioModal(missingRatios);
+            } else {
+                if (newEntries.length > 0) {
+                    allData.push(...newEntries);
+                    updateUI();
+                }
+            }
+        }
+
+        function showRatioModal(accounts) {
+            ratioInputsContainer.innerHTML = '';
+            accounts.forEach((info, account) => {
+                const div = document.createElement('div');
+                div.className = 'p-4 border rounded-lg';
+                let content = `<label class="block text-sm font-semibold text-gray-800">${account}</label>`;
+                
+                if (info.type === "OSGB + BELGE ORTAK GİDER") {
+                    content += `<div class="mt-2 grid grid-cols-2 gap-4">
+                                    <div><label class="text-xs">OSGB %</label><input type="number" data-account="${account}" data-level="main" class="ratio-input-osgb w-full p-1 border border-gray-300 rounded-md" min="0" max="100"></div>
+                                    <div><label class="text-xs">Belge %</label><input type="number" data-account="${account}" data-level="main" class="ratio-input-belge w-full p-1 border border-gray-300 rounded-md" min="0" max="100" readonly></div>
+                                </div>`;
+                }
+
+                content += `<p class="text-xs font-semibold mt-3 mb-1">Belgelendirme Alt Kırılımı (%)</p>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-2">
+                                <div><label class="text-xs">EĞİTİM</label><input type="number" data-account="${account}" data-sub="EĞİTİM" class="ratio-input-sub w-full p-1 border border-gray-300 rounded-md" min="0" max="100"></div>
+                                <div><label class="text-xs">İLKYARDIM</label><input type="number" data-account="${account}" data-sub="İLKYARDIM" class="ratio-input-sub w-full p-1 border border-gray-300 rounded-md" min="0" max="100"></div>
+                                <div><label class="text-xs">KALİTE DANIŞMANLIK</label><input type="number" data-account="${account}" data-sub="KALİTE DANIŞMANLIK" class="ratio-input-sub w-full p-1 border border-gray-300 rounded-md" min="0" max="100"></div>
+                                <div><label class="text-xs">UZMAN EĞİTİM KURUMU</label><input type="number" data-account="${account}" data-sub="UZMAN EĞİTİM KURUMU" class="ratio-input-sub w-full p-1 border border-gray-300 rounded-md" min="0" max="100"></div>
+                            </div>
+                            <p data-account="${account}" class="sub-total-feedback text-xs text-red-500 mt-1 h-4"></p>`;
+                div.innerHTML = content;
+                ratioInputsContainer.appendChild(div);
+            });
+
+            // Event listeners for dynamic ratio calculation
+            ratioInputsContainer.querySelectorAll('.ratio-input-osgb').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const osgbVal = parseInt(e.target.value) || 0;
+                    if (osgbVal >= 0 && osgbVal <= 100) {
+                        const account = e.target.dataset.account;
+                        const belgeInput = ratioInputsContainer.querySelector(`.ratio-input-belge[data-account="${account}"]`);
+                        if(belgeInput) belgeInput.value = 100 - osgbVal;
+                    }
+                });
+            });
+
+            ratioInputsContainer.querySelectorAll('.ratio-input-sub').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const account = e.target.dataset.account;
+                    const subInputs = ratioInputsContainer.querySelectorAll(`.ratio-input-sub[data-account="${account}"]`);
+                    let total = 0;
+                    subInputs.forEach(sub => total += (parseInt(sub.value) || 0));
+                    const feedback = ratioInputsContainer.querySelector(`.sub-total-feedback[data-account="${account}"]`);
+                    feedback.textContent = total !== 100 ? `Toplam: ${total}% (100 olmalı)` : '';
+                });
+            });
+
+            ratioModal.style.opacity = 0;
+            ratioModal.classList.remove('hidden');
+            setTimeout(() => { ratioModal.style.opacity = 1; ratioModal.querySelector('.modal-content').style.transform = 'scale(1)'; }, 10);
+        }
+
+        function handleSaveRatios() {
+            let allValid = true;
+            const newRatios = {};
+            const accounts = new Set(Array.from(ratioInputsContainer.querySelectorAll('[data-account]')).map(el => el.dataset.account));
+
+            accounts.forEach(account => {
+                const osgbInput = ratioInputsContainer.querySelector(`.ratio-input-osgb[data-account="${account}"]`);
+                const subInputs = ratioInputsContainer.querySelectorAll(`.ratio-input-sub[data-account="${account}"]`);
+                
+                const ratioData = { subDepartments: {} };
+                
+                if (osgbInput) { // OSGB + BELGE ORTAK GİDER
+                    const osgbRatio = parseInt(osgbInput.value);
+                    if (isNaN(osgbRatio) || osgbRatio < 0 || osgbRatio > 100) {
+                        allValid = false;
+                        osgbInput.classList.add('border-red-500');
+                    } else {
+                        ratioData.osgb = osgbRatio;
+                        ratioData.belge = 100 - osgbRatio;
+                    }
+                } else { // Sadece BELGE ORTAK GİDER
+                    ratioData.osgb = 0;
+                    ratioData.belge = 100;
+                }
+
+                let subTotal = 0;
+                subInputs.forEach(sub => {
+                    const subRatio = parseInt(sub.value);
+                    if (isNaN(subRatio) || subRatio < 0 || subRatio > 100) {
+                        allValid = false;
+                        sub.classList.add('border-red-500');
+                    } else {
+                        ratioData.subDepartments[sub.dataset.sub] = subRatio;
+                        subTotal += subRatio;
+                    }
+                });
+
+                if (subTotal !== 100) {
+                    allValid = false;
+                    const feedback = ratioInputsContainer.querySelector(`.sub-total-feedback[data-account="${account}"]`);
+                    feedback.textContent = `Toplam ${subTotal}% olmamalı, 100% olmalı.`;
+                }
+                
+                if(allValid) newRatios[account] = ratioData;
+            });
+
+            if (allValid) {
+                Object.assign(expenseRatios, newRatios);
+                hideModal(ratioModal);
+                const stillUnprocessed = [];
+                const newEntries = [];
+                unprocessedRows.forEach(item => {
+                    if (expenseRatios[item.row['HESAP İSMİ']]) {
+                        const processed = createEntriesFromRow(item.row, item.periodInfo);
+                        newEntries.push(...processed);
+                    } else {
+                        stillUnprocessed.push(item);
+                    }
+                });
+                unprocessedRows = stillUnprocessed;
+                if (newEntries.length > 0) {
+                    allData.push(...newEntries);
+                    updateUI();
+                }
+            }
+        }
+
+        function createEntriesFromRow(row, periodInfo) {
+            const tip = periodInfo.type;
+            let toplamTutar = (tip === 'Gelir') ? (parseFloat(row['ANA DÖVİZ ALACAK']) || 0) : (parseFloat(row['ANA DÖVİZ BORÇ']) || 0);
+            toplamTutar = Math.abs(toplamTutar);
+
+            if (toplamTutar <= 0) return [];
+            
+            const sorumlulukMerkezi = (row['SORUMLULUK MERKEZİ İSMİ'] || '').trim();
+            const isOsgbOrtak = sorumlulukMerkezi === "OSGB + BELGE ORTAK GİDER";
+            const isBelgeOrtak = sorumlulukMerkezi === "BELGE ORTAK GİDER";
+            const hesapIsmi = row['HESAP İSMİ'];
+
+            const baslangicTarihi = parseDate(row['Başlangıç Tarihi'] || row['Başlangış Tarihi']);
+            const bitisTarihi = parseDate(row['Bitiş Tarihi'] || row['Bitiş tarihi']);
+            const islemTarihi = parseDate(row['TARH']);
+
+            let entries = [];
+            const baseEntry = { uploadCompany: periodInfo.company, uploadTip: periodInfo.type, uploadYil: periodInfo.year, uploadAy: periodInfo.month, tip: tip, musteri: row['KARŞI HESAP İSMİ'], aciklama: `${hesapIsmi} - ${row['AÇIKLAMA']}`, tarih: islemTarihi ? islemTarihi.toISOString().split('T')[0] : 'N/A' };
+
+            if (isOsgbOrtak || isBelgeOrtak) {
+                const ratio = expenseRatios[hesapIsmi];
+                if (!ratio) return []; 
+                
+                const osgbAmount = toplamTutar * (ratio.osgb / 100);
+                const belgeAmountTotal = toplamTutar * (ratio.belge / 100);
+
+                if (osgbAmount > 0) {
+                    entries.push({ ...baseEntry, sirket: 'Etki OSGB', tutar: osgbAmount });
+                }
+                
+                Object.keys(ratio.subDepartments).forEach(subDept => {
+                    const subDeptRatio = ratio.subDepartments[subDept] / 100;
+                    const subDeptAmount = belgeAmountTotal * subDeptRatio;
+                    if (subDeptAmount > 0) {
+                        entries.push({ ...baseEntry, sirket: 'Etki Belgelendirme', subDepartment: subDept, tutar: subDeptAmount });
+                    }
+                });
+
+            } else {
+                const subDept = (periodInfo.company === 'Etki Belgelendirme') ? sorumlulukMerkezi : null;
+                entries.push({ ...baseEntry, sirket: periodInfo.company, subDepartment: subDept, tutar: toplamTutar });
+            }
+
+            return entries.flatMap(entry => {
+                const distributed = [];
+                if (baslangicTarihi && bitisTarihi && bitisTarihi >= baslangicTarihi) {
+                    const startMonth = baslangicTarihi.getUTCMonth();
+                    const startYear = baslangicTarihi.getUTCFullYear();
+                    const endMonth = bitisTarihi.getUTCMonth();
+                    const endYear = bitisTarihi.getUTCFullYear();
+                    const monthDiff = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
+                    const aylikTutar = entry.tutar / monthDiff;
+
+                    for (let i = 0; i < monthDiff; i++) {
+                        const currentPeriodDate = new Date(Date.UTC(startYear, startMonth + i, 1));
+                        distributed.push({ ...entry, periodYil: currentPeriodDate.getUTCFullYear(), periodAy: currentPeriodDate.getUTCMonth() + 1, tutar: aylikTutar });
+                    }
+                } else if (islemTarihi) {
+                    distributed.push({ ...entry, periodYil: islemTarihi.getUTCFullYear(), periodAy: islemTarihi.getUTCMonth() + 1 });
+                }
+                return distributed;
+            });
+        }
+        
+        function updateUI() {
+            fileNameDisplay.textContent = `${allData.length} toplam işlem kaydı mevcut.`;
+            if (allData.length > 0) {
+                welcomeMessage.classList.add('hidden');
+                dashboard.classList.remove('hidden');
+                dashboard.classList.add('space-y-6');
+                renderData();
+            }
+        }
+
+        function clearAllData() {
+            allData = [];
+            expenseRatios = {};
+            fileNameDisplay.textContent = '';
+            dashboard.classList.add('hidden');
+            welcomeMessage.classList.remove('hidden');
+            if (anaGrafikChart) anaGrafikChart.destroy();
+        }
+
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+        }
+
+        function calculateSummary(data, year) {
+            const summary = {};
+            const companies = ["Etki OSGB", "Etki Belgelendirme"];
+            const subDepartments = ["EĞİTİM", "İLKYARDIM", "KALİTE DANIŞMANLIK", "UZMAN EĞİTİM KURUMU"];
+            
+            companies.forEach(c => {
+                summary[c] = { Gelir: Array(12).fill(0), Gider: Array(12).fill(0) };
+            });
+
+            summary.subDepartments = {};
+            subDepartments.forEach(sd => {
+                summary.subDepartments[sd] = { Gelir: Array(12).fill(0), Gider: Array(12).fill(0) };
+            });
+
+            data.forEach(item => {
+                if (item.periodYil == year) {
+                    const monthIndex = item.periodAy - 1;
+                    if (monthIndex >= 0 && monthIndex < 12) {
+                        if (companies.includes(item.sirket)) {
+                            summary[item.sirket][item.tip][monthIndex] += item.tutar;
+                        }
+                        if (item.sirket === 'Etki Belgelendirme' && subDepartments.includes(item.subDepartment)) {
+                            summary.subDepartments[item.subDepartment][item.tip][monthIndex] += item.tutar;
+                        }
+                    }
+                }
+            });
+            return summary;
+        }
+
+        function renderSummaryTable(data, year) {
+            const summary = calculateSummary(data, year);
+            const subDepartments = ["EĞİTİM", "İLKYARDIM", "KALİTE DANIŞMANLIK", "UZMAN EĞİTİM KURUMU"];
+            summaryTableBody.innerHTML = '';
+            
+            const renderRow = (title, dataArray, isNetProfit = false, isTotal = false) => {
+                const row = document.createElement('tr');
+                if(isTotal) row.classList.add('bg-gray-100', 'font-bold');
+                
+                let rowHTML = `<td class="p-2 sticky-col font-semibold">${title}</td>`;
+                let yearTotal = 0;
+                for (let i = 0; i < 12; i++) {
+                    const value = dataArray[i];
+                    yearTotal += value;
+                    let colorClass = isNetProfit ? (value < 0 ? 'text-red-600' : 'text-gray-700') : 'text-gray-700';
+                    rowHTML += `<td class="p-2 text-right ${colorClass}">${formatCurrency(value)}</td>`;
+                }
+                let totalColorClass = isNetProfit ? (yearTotal < 0 ? 'text-red-600' : 'text-gray-800') : 'text-gray-800';
+                rowHTML += `<td class="p-2 text-right font-bold bg-gray-100 ${totalColorClass}">${formatCurrency(yearTotal)}</td>`;
+                row.innerHTML = rowHTML;
+                summaryTableBody.appendChild(row);
+            };
+
+            // OSGB
+            renderRow("Osgb Gelir", summary["Etki OSGB"].Gelir);
+            renderRow("Osgb Gider", summary["Etki OSGB"].Gider);
+            const osgbNet = summary["Etki OSGB"].Gelir.map((g, i) => g - summary["Etki OSGB"].Gider[i]);
+            renderRow("Osgb Net Kar", osgbNet, true);
+
+            summaryTableBody.innerHTML += `<tr><td colspan="14" class="py-2"></td></tr>`;
+
+            // Belgelendirme
+            renderRow("Belgelendirme Gelir", summary["Etki Belgelendirme"].Gelir);
+            renderRow("Belgelendirme Gider", summary["Etki Belgelendirme"].Gider);
+            const belgNet = summary["Etki Belgelendirme"].Gelir.map((g, i) => g - summary["Etki Belgelendirme"].Gider[i]);
+            renderRow("Belgelendirme Net Kar", belgNet, true);
+
+            // Belgelendirme Alt Kırılım
+            summaryTableBody.innerHTML += `<tr><td colspan="14" class="pt-4 pb-2 font-bold text-gray-600 sticky-col">Belgelendirme Alt Faaliyet Alanları</td></tr>`;
+            subDepartments.forEach(sd => {
+                const subDeptGelir = summary.subDepartments[sd].Gelir;
+                const subDeptGider = summary.subDepartments[sd].Gider;
+                const subDeptNet = subDeptGelir.map((g, i) => g - subDeptGider[i]);
+                renderRow(`${sd} Gelir`, subDeptGelir);
+                renderRow(`${sd} Gider`, subDeptGider);
+                renderRow(`${sd} Net Kar`, subDeptNet, true);
+                if(sd !== subDepartments[subDepartments.length - 1]) summaryTableBody.innerHTML += `<tr><td colspan="14" class="py-1"></td></tr>`;
+            });
+
+            summaryTableBody.innerHTML += `<tr><td colspan="14" class="py-2"></td></tr>`;
+
+            // Toplamlar
+            const totalGelir = summary["Etki OSGB"].Gelir.map((g, i) => g + summary["Etki Belgelendirme"].Gelir[i]);
+            const totalGider = summary["Etki OSGB"].Gider.map((g, i) => g + summary["Etki Belgelendirme"].Gider[i]);
+            const totalNet = totalGelir.map((g, i) => g - totalGider[i]);
+            renderRow("Toplam Gelir", totalGelir, false, true);
+            renderRow("Toplam Gider", totalGider, false, true);
+            renderRow("Toplam Net Kar", totalNet, true, true);
+        }
+
+        function renderData() {
+            if (allData.length === 0) { clearAllData(); return; }
+
+            const seciliSirket = sirketSelect.value;
+            const seciliYil = yilSelect.value;
+            const seciliAy = aySelect.value;
+
+            renderSummaryTable(allData, seciliYil);
+
+            const filtrelenmisData = allData.filter(item => {
+                const sirketKriteri = seciliSirket === 'Tümü' || item.sirket === seciliSirket;
+                const yilKriteri = item.periodYil == seciliYil;
+                const ayKriteri = seciliAy === 'Tümü' || item.periodAy == seciliAy;
+                return sirketKriteri && yilKriteri && ayKriteri;
+            });
+
+            islemTablosu.innerHTML = '';
+            noDataMessage.classList.toggle('hidden', filtrelenmisData.length > 0);
+            
+            filtrelenmisData.sort((a, b) => new Date(b.tarih) - new Date(a.tarih)).forEach(item => {
+                const row = document.createElement('tr');
+                const donemText = `${item.periodYil} - ${aySelect.options[item.periodAy].text}`;
+                row.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${donemText}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-800 font-medium">${item.musteri || 'N/A'}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${item.aciklama || 'N/A'}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-semibold ${item.tip === 'Gelir' ? 'text-green-700' : 'text-red-700'}">
+                        ${item.tip === 'Gider' ? '-' : ''}${formatCurrency(item.tutar)}
+                    </td>
+                `;
+                islemTablosu.appendChild(row);
+            });
+
+            updateAnaGrafik(allData, seciliYil);
+        }
+
+        function updateAnaGrafik(data, yil) {
+            const aylar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+            const gelirler = Array(12).fill(0);
+            const giderler = Array(12).fill(0);
+
+            data.forEach(item => {
+                if (item.periodYil == yil) {
+                    const ayIndex = item.periodAy - 1;
+                    if (ayIndex >= 0 && ayIndex < 12) {
+                         if (item.tip === 'Gelir') gelirler[ayIndex] += item.tutar;
+                         else giderler[ayIndex] += item.tutar;
+                    }
+                }
+            });
+
+            if (anaGrafikChart) anaGrafikChart.destroy();
+            anaGrafikChart = new Chart(anaGrafikCanvas, {
+                type: 'bar',
+                data: { labels: aylar, datasets: [
+                    { label: 'Gelir', data: gelirler, backgroundColor: 'rgba(34, 197, 94, 0.6)', borderColor: 'rgba(22, 163, 74, 1)', borderWidth: 1, borderRadius: 4 },
+                    { label: 'Gider', data: giderler, backgroundColor: 'rgba(239, 68, 68, 0.6)', borderColor: 'rgba(220, 38, 38, 1)', borderWidth: 1, borderRadius: 4 }
+                ]},
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, ticks: { callback: (value) => value / 1000 + 'K ₺' } }, x: { grid: { display: false } } },
+                    plugins: { legend: { position: 'top' }, tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${formatCurrency(context.raw)}` } } },
+                    interaction: { intersect: false, mode: 'index' }
+                }
+            });
+        }
+
+        function exportSummaryToExcel() {
+            if (allData.length === 0) {
+                alert('Dışa aktarılacak veri bulunmamaktadır.');
+                return;
+            }
+            const year = yilSelect.value;
+            const summary = calculateSummary(allData, year);
+            const subDepartments = ["EĞİTİM", "İLKYARDIM", "KALİTE DANIŞMANLIK", "UZMAN EĞİTİM KURUMU"];
+            
+            const dataForExport = [];
+            const headers = ["Durum", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık", "Yıllık Toplam"];
+            dataForExport.push(headers);
+
+            const addRowToExport = (title, dataArray) => {
+                const row = [title];
+                let total = 0;
+                dataArray.forEach(val => {
+                    row.push(val);
+                    total += val;
+                });
+                row.push(total);
+                dataForExport.push(row);
+            };
+            
+            // OSGB
+            addRowToExport("Osgb Gelir", summary["Etki OSGB"].Gelir);
+            addRowToExport("Osgb Gider", summary["Etki OSGB"].Gider);
+            const osgbNet = summary["Etki OSGB"].Gelir.map((g, i) => g - summary["Etki OSGB"].Gider[i]);
+            addRowToExport("Osgb Net Kar", osgbNet);
+            dataForExport.push([]); // Boş satır
+
+            // Belgelendirme
+            addRowToExport("Belgelendirme Gelir", summary["Etki Belgelendirme"].Gelir);
+            addRowToExport("Belgelendirme Gider", summary["Etki Belgelendirme"].Gider);
+            const belgNet = summary["Etki Belgelendirme"].Gelir.map((g, i) => g - summary["Etki Belgelendirme"].Gider[i]);
+            addRowToExport("Belgelendirme Net Kar", belgNet);
+            dataForExport.push(["Belgelendirme Alt Faaliyet Alanları"]); // Başlık
+
+            // Alt Faaliyetler
+            subDepartments.forEach(sd => {
+                const subDeptGelir = summary.subDepartments[sd].Gelir;
+                const subDeptGider = summary.subDepartments[sd].Gider;
+                const subDeptNet = subDeptGelir.map((g, i) => g - subDeptGider[i]);
+                addRowToExport(`${sd} Gelir`, subDeptGelir);
+                addRowToExport(`${sd} Gider`, subDeptGider);
+                addRowToExport(`${sd} Net Kar`, subDeptNet);
+            });
+            dataForExport.push([]); // Boş satır
+
+            // Toplamlar
+            const totalGelir = summary["Etki OSGB"].Gelir.map((g, i) => g + summary["Etki Belgelendirme"].Gelir[i]);
+            const totalGider = summary["Etki OSGB"].Gider.map((g, i) => g + summary["Etki Belgelendirme"].Gider[i]);
+            const totalNet = totalGelir.map((g, i) => g - totalGider[i]);
+            addRowToExport("Toplam Gelir", totalGelir);
+            addRowToExport("Toplam Gider", totalGider);
+            addRowToExport("Toplam Net Kar", totalNet);
+
+            const ws = XLSX.utils.aoa_to_sheet(dataForExport);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Yıllık Özet");
+            XLSX.writeFile(wb, `Yillik_Finansal_Ozet_${year}.xlsx`);
+        }
+    </script>
+</body>
+</html>

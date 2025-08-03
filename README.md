@@ -1,4 +1,4 @@
-# etki-finansal-analiz
+
 # Etki Finansal Analiz Platformu
 
 Bu proje, Excel dosyalarından gelir-gider verilerini okuyup analiz eden ve görselleştiren bir web uygulamasıdır.
